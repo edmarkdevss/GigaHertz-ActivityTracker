@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gigahertz | Admin Audit & Employee Tracker</title>
+    <link rel="icon" type="image/webp" href="giga.webp">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        ghzBlue: '#0056b3',
+                        ghzDark: '#1a1a1a',
+                        ghzAccent: '#4F81FF',
+                    },
+                    borderRadius: { '4xl': '2rem' }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --blue: #1a56e8;
+            --blue-dark: #1240c0;
+            --blue-light: #e8f0fe;
+            --blue-mid: #3b6ff0;
+            --text: #0f172a;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --bg: #f1f5f9;
+            --white: #ffffff;
+            --red: #ef4444;
+            --green: #22c55e;
+            --radius: 14px;
+        }
+
+        body { font-family: 'Plus Jakarta Sans', 'Outfit', sans-serif; transition: background-color 0.3s ease; }
+        
+        /* Sidebar Styling */
+        .sidebar-active { 
+            background: linear-gradient(90deg, rgba(79, 129, 255, 0.1) 0%, rgba(79, 129, 255, 0) 100%);
+            border-left: 4px solid #4F81FF;
+            color: #4F81FF !important;
+        }
+        .dark .sidebar-active {
+            background: linear-gradient(90deg, rgba(79, 129, 255, 0.2) 0%, rgba(79, 129, 255, 0) 100%);
+            color: #60a5fa !important;
+        }
+
+        .custom-shadow { box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.04); }
+        .dark .custom-shadow { box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.3); }
+
+        .entries-container::-webkit-scrollbar { width: 4px; }
+        .entries-container::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .dark .entries-container::-webkit-scrollbar-thumb { background: #475569; }
+        
+        @keyframes pulse-blue {
+            0% { box-shadow: 0 0 0 0 rgba(79, 129, 255, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(79, 129, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(79, 129, 255, 0); }
+        }
+        .tracking-active { animation: pulse-blue 2s infinite; }
+
+        /* Auth Screen Styling */
+        .auth-wrap { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: linear-gradient(135deg, #dbeafe 0%, #f1f5f9 60%, #ede9fe 100%); background-size: 400% 400%; animation: bgAnim 20s ease infinite; }
+        @keyframes bgAnim { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+        
+        .auth-card { background: white; border-radius: 24px; padding: 48px 40px; width: 420px; box-shadow: 0 20px 60px rgba(26,86,232,0.12); }
+        .dark .auth-card { background: #1e293b; color: white; border: 1px solid #334155; }
+
+        /* Face Scan UI */
+        .face-scan-wrap { display: flex; justify-content: center; margin: 8px 0 24px; }
+        .face-scan { width: 200px; height: 200px; border-radius: 50%; background: #1a1f2e; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; cursor: pointer; overflow: hidden; transition: transform 0.2s; }
+        .face-scan:hover { transform: scale(1.03); }
+        #cameraFeed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+        .face-ring { position: absolute; inset: 6px; border-radius: 50%; border: 3px solid transparent; border-top-color: #38bdf8; border-right-color: #38bdf8; border-bottom-color: #1a56e8; animation: spin 2.4s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .face-scanned .face-ring { border-color: #22c55e; animation: none; }
+        
+        /* Table and Logic Styles */
+        .duration-pill { color: var(--blue); font-weight: 700; font-family: 'JetBrains Mono', monospace; background: var(--blue-light); padding: 4px 10px; border-radius: 6px; }
+        * { transition: background-color 0.2s, border-color 0.2s, color 0.1s; }
+    </style>
+</head>
+<body class="bg-[#F4F7FE] dark:bg-[#0f172a]">
+
+    <button id="themeToggle" onclick="toggleTheme()" class="fixed top-4 right-4 z-[100] text-2xl p-2 bg-white/80 dark:bg-slate-800/80 rounded-full shadow-lg">🌙</button>
+
+    <div id="loginScreen" class="auth-wrap">
+        <div class="auth-card">
+            <div class="text-center mb-8">
+                <img src="giga.webp" alt="Gigahertz" class="w-24 mx-auto mb-4" onerror="this.src='https://via.placeholder.com/100?text=GHz'">
+                <h1 class="text-2xl font-extrabold text-ghzBlue">Welcome Back</h1>
+                <p class="text-sm text-gray-500">Sign in to your Gigahertz account</p>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-400 mb-1">Company Email</label>
+                    <input type="email" id="loginEmail" class="w-full p-3 rounded-xl border border-gray-200 dark:bg-slate-800 dark:border-slate-700 outline-none focus:ring-2 focus:ring-ghzBlue" placeholder="you@company.com">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-400 mb-1">Password</label>
+                    <input type="password" id="loginPass" class="w-full p-3 rounded-xl border border-gray-200 dark:bg-slate-800 dark:border-slate-700 outline-none focus:ring-2 focus:ring-ghzBlue" placeholder="••••••••">
+                </div>
+                <button onclick="doLogin()" class="w-full py-4 bg-ghzBlue text-white rounded-xl font-bold hover:shadow-lg hover:shadow-blue-200 transition-all">Sign In</button>
+            </div>
+            <p class="text-center mt-6 text-sm text-gray-500">Don't have an account? <a href="javascript:void(0)" onclick="showRegister()" class="text-ghzBlue font-bold">Create Account</a></p>
+        </div>
+    </div>
+
+    <div id="registerScreen" class="auth-wrap" style="display:none;">
+        <div class="auth-card" id="regStep1">
+            <h1 class="text-2xl font-extrabold text-ghzBlue mb-6 text-center">Join the Team</h1>
+            <div class="space-y-3">
+                <div class="flex gap-2">
+                    <input type="text" id="regFirst" class="w-1/2 p-3 rounded-xl border border-gray-200 dark:bg-slate-800 dark:border-slate-700" placeholder="First Name">
+                    <input type="text" id="regLast" class="w-1/2 p-3 rounded-xl border border-gray-200 dark:bg-slate-800 dark:border-slate-700" placeholder="Last Name">
+                </div>
+                <input type="email" id="regEmail" class="w-full p-3 rounded-xl border border-gray-200 dark:bg-slate-800 dark:border-slate-700" placeholder="Email Address">
+                <input type="password" id="regPass" class="w-full p-3 rounded-xl border border-gray-200 dark:bg-slate-800 dark:border-slate-700" placeholder="Create Password">
+                <input type="password" id="regPass2" class="w-full p-3 rounded-xl border border-gray-200 dark:bg-slate-800 dark:border-slate-700" placeholder="Confirm Password">
+                <button onclick="showFaceScan()" class="w-full py-4 bg-ghzBlue text-white rounded-xl font-bold mt-4">Next: Face Enrollment</button>
+            </div>
+            <p class="text-center mt-6 text-sm text-gray-500">Already a member? <a href="javascript:void(0)" onclick="showLogin()" class="text-ghzBlue font-bold">Login</a></p>
+        </div>
+
+        <div class="auth-card" id="regStep2" style="display:none;">
+            <h1 class="text-2xl font-extrabold text-ghzBlue mb-2 text-center">Face Scan</h1>
+            <p class="text-sm text-center text-gray-400 mb-6">Permission required to enroll biometric access</p>
+            <div class="face-scan-wrap">
+                <div class="face-scan" id="faceScanCircle" onclick="handleFaceScanClick()">
+                    <video id="cameraFeed" autoplay playsinline></video>
+                    <div class="face-ring"></div>
+                    <svg class="face-svg" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2">
+                        <ellipse cx="32" cy="24" rx="14" ry="16"/>
+                        <circle cx="26" cy="22" r="2" fill="currentColor"/>
+                        <circle cx="38" cy="22" r="2" fill="currentColor"/>
+                        <path d="M10 56 C10 44 20 38 32 38 C44 38 54 44 54 56" stroke-linecap="round"/>
+                    </svg>
+                    <span class="text-xs text-gray-400 mt-2 font-bold" id="faceLabel">Click to Start Camera</span>
+                </div>
+            </div>
+            <button onclick="confirmRegister()" class="w-full py-4 bg-ghzBlue text-white rounded-xl font-bold">Confirm & Register</button>
+        </div>
+    </div>
+
+    <div id="appShell" class="flex h-screen hidden">
+        
+        <aside class="w-80 bg-white dark:bg-[#1e293b] border-r dark:border-slate-800 flex flex-col z-20">
+            <div class="p-8 flex items-center gap-3">
+                <div class="bg-[#0056b3] text-white w-10 h-10 rounded-lg flex items-center justify-center font-bold text-xl shadow-lg">G</div>
+                <span class="text-xl font-extrabold text-gray-800 dark:text-white uppercase tracking-tight">Giga<span class="text-blue-600">hertz</span></span>
+            </div>
+            
+            <nav class="flex-1 px-6 space-y-1 overflow-y-auto entries-container">
+                <p class="text-[10px] uppercase font-bold text-gray-400 px-4 mb-4 tracking-widest">Main Console</p>
+                <div onclick="navigate('dashboard')" id="nav-dashboard" class="nav-item sidebar-active flex items-center gap-3 px-4 py-3 rounded-xl cursor-pointer font-semibold">
+                    <i class="fas fa-th-large w-5"></i> Dashboard
+                </div>
+                <div onclick="navigate('tasks')" id="nav-tasks" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl cursor-pointer text-gray-500 font-semibold hover:bg-blue-50 dark:hover:bg-slate-800">
+                    <i class="fas fa-tasks w-5"></i> Task Management
+                </div>
+                <div onclick="navigate('analytics')" id="nav-analytics" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl cursor-pointer text-gray-500 font-semibold hover:bg-blue-50 dark:hover:bg-slate-800">
+                    <i class="fas fa-chart-line w-5"></i> Analytics
+                </div>
+
+                <div class="pt-8 pb-4">
+                    <p class="text-[10px] uppercase font-bold text-gray-400 px-4 mb-4 tracking-widest">Departments</p>
+                    <div class="space-y-1" id="dept-list">
+                        <div data-dept="AMS" class="dept-item flex items-center justify-between px-4 py-2 text-sm text-gray-500 hover:text-ghzBlue cursor-pointer transition-colors">
+                            <span>AMS</span><span class="text-[9px] bg-blue-100 dark:bg-blue-900/30 px-1.5 rounded font-bold">AS</span>
+                        </div>
+                        <div data-dept="ACCOUNTING" class="dept-item flex items-center justify-between px-4 py-2 text-sm text-gray-500 hover:text-ghzBlue cursor-pointer">
+                            <span>Accounting</span><span class="text-[9px] bg-gray-100 dark:bg-slate-700 px-1.5 rounded font-bold">ACC</span>
+                        </div>
+                        <div data-dept="HR" class="dept-item flex items-center justify-between px-4 py-2 text-sm text-gray-500 hover:text-ghzBlue cursor-pointer">
+                            <span>HR</span><span class="text-[9px] bg-gray-100 dark:bg-slate-700 px-1.5 rounded font-bold">HR</span>
+                        </div>
+                        <div data-dept="MARKETING" class="dept-item flex items-center justify-between px-4 py-2 text-sm text-gray-500 hover:text-ghzBlue cursor-pointer">
+                            <span>Marketing</span><span class="text-[9px] bg-gray-100 dark:bg-slate-700 px-1.5 rounded font-bold">MKT</span>
+                        </div>
+                        <div data-dept="PROCESS IMPROVEMENT" class="dept-item flex items-center justify-between px-4 py-2 text-sm text-gray-500 hover:text-ghzBlue cursor-pointer">
+                            <span>Process Improvement</span><span class="text-[9px] bg-gray-100 dark:bg-slate-700 px-1.5 rounded font-bold">PI</span>
+                        </div>
+                        <div data-dept="SALES AND SERVICE SUPPORT" class="dept-item flex items-center justify-between px-4 py-2 text-sm text-gray-500 hover:text-ghzBlue cursor-pointer">
+                            <span>Sales & Service</span><span class="text-[9px] bg-gray-100 dark:bg-slate-700 px-1.5 rounded font-bold">SSS</span>
+                        </div>
+                        <div data-dept="ONLINE SALES" class="dept-item flex items-center justify-between px-4 py-2 text-sm text-gray-500 hover:text-ghzBlue cursor-pointer">
+                            <span>Online Sales</span><span class="text-[9px] bg-gray-100 dark:bg-slate-700 px-1.5 rounded font-bold">OS</span>
+                        </div>
+                        <div data-dept="RMA" class="dept-item flex items-center justify-between px-4 py-2 text-sm text-gray-500 hover:text-ghzBlue cursor-pointer">
+                            <span>RMA</span><span class="text-[9px] bg-gray-100 dark:bg-slate-700 px-1.5 rounded font-bold">RM</span>
+                        </div>
+                        <div data-dept="PRODUCT DEPARTMENT" class="dept-item flex items-center justify-between px-4 py-2 text-sm text-gray-500 hover:text-ghzBlue cursor-pointer">
+                            <span>Product Dept</span><span class="text-[9px] bg-gray-100 dark:bg-slate-700 px-1.5 rounded font-bold">PD</span>
+                        </div>
+                        <div data-dept="FACILITIES" class="dept-item flex items-center justify-between px-4 py-2 text-sm text-gray-500 hover:text-ghzBlue cursor-pointer">
+                            <span>Facilities</span><span class="text-[9px] bg-gray-100 dark:bg-slate-700 px-1.5 rounded font-bold">FC</span>
+                        </div>
+                        <div data-dept="WAREHOUSE" class="dept-item flex items-center justify-between px-4 py-2 text-sm text-gray-500 hover:text-ghzBlue cursor-pointer">
+                            <span>Warehouse</span><span class="text-[9px] bg-gray-100 dark:bg-slate-700 px-1.5 rounded font-bold">WH</span>
+                        </div>
+                    </div>
+                </div>
+            </nav>
+
+            <div class="p-6 border-t dark:border-slate-800">
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-400 flex items-center justify-center text-white font-bold" id="userInitial">U</div>
+                    <div class="overflow-hidden">
+                        <p class="text-xs font-bold text-gray-800 dark:text-white truncate" id="sidebarUserName">User Name</p>
+                        <p class="text-[10px] text-gray-400 truncate" id="sidebarEmail">user@company.com</p>
+                    </div>
+                </div>
+                <button onclick="doLogout()" class="w-full py-2 bg-red-50 dark:bg-red-900/20 text-red-500 text-xs font-bold rounded-xl flex items-center justify-center gap-2"><i class="fas fa-power-off"></i> Secure Logout</button>
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col overflow-hidden bg-[#F4F7FE] dark:bg-[#0f172a]">
+            
+            <header class="h-24 px-10 flex justify-between items-center bg-white/50 dark:bg-[#1e293b]/50 backdrop-blur-md border-b dark:border-slate-800">
+                <div>
+                    <nav class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">GHz System / <span class="text-ghzBlue" id="breadcrumb">Dashboard</span></nav>
+                    <h1 class="text-2xl font-black text-gray-800 dark:text-white" id="header-title">Admin Command Center</h1>
+                </div>
+                <div class="flex items-center gap-6">
+                    <div class="text-right">
+                        <p id="live-clock" class="text-lg font-bold text-gray-800 dark:text-white">00:00:00</p>
+                        <p id="dashDate" class="text-[10px] font-bold text-gray-400 uppercase tracking-tighter"></p>
+                    </div>
+                    <div class="h-10 w-[1px] bg-gray-200 dark:bg-slate-700"></div>
+                    <div id="timerToast" class="hidden px-3 py-1 bg-green-100 text-green-600 rounded-full text-[10px] font-bold">● TIMER ACTIVE</div>
+                </div>
+            </header>
+
+            <div class="flex-1 overflow-y-auto p-10 space-y-8">
+                
+                <div id="page-dashboard" class="page-view space-y-8">
+                    <div class="grid grid-cols-4 gap-6">
+                        <div class="bg-white dark:bg-[#1e293b] p-6 rounded-4xl shadow-sm border border-gray-50 dark:border-slate-800 transition-all hover:-translate-y-1">
+                            <div class="w-12 h-12 bg-blue-50 dark:bg-blue-900/30 text-ghzBlue rounded-2xl flex items-center justify-center mb-4"><i class="far fa-clock text-xl"></i></div>
+                            <div class="text-3xl font-black dark:text-white" id="dashTodayTime">0h 0m</div>
+                            <div class="text-xs font-bold text-gray-400 uppercase">Today's Work</div>
+                        </div>
+                        <div class="bg-white dark:bg-[#1e293b] p-6 rounded-4xl shadow-sm border border-gray-50 dark:border-slate-800 transition-all hover:-translate-y-1">
+                            <div class="w-12 h-12 bg-green-50 dark:bg-green-900/30 text-green-500 rounded-2xl flex items-center justify-center mb-4"><i class="fas fa-check-double text-xl"></i></div>
+                            <div class="text-3xl font-black dark:text-white" id="dashTaskCount">0</div>
+                            <div class="text-xs font-bold text-gray-400 uppercase">Tasks Closed</div>
+                        </div>
+                        <div class="bg-white dark:bg-[#1e293b] p-6 rounded-4xl shadow-sm border border-gray-50 dark:border-slate-800 transition-all hover:-translate-y-1">
+                            <div class="w-12 h-12 bg-orange-50 dark:bg-orange-900/30 text-orange-500 rounded-2xl flex items-center justify-center mb-4"><i class="fas fa-chart-pie text-xl"></i></div>
+                            <div class="text-3xl font-black dark:text-white" id="dashAvg">0h 0m</div>
+                            <div class="text-xs font-bold text-gray-400 uppercase">Avg / Session</div>
+                        </div>
+                        <div class="bg-white dark:bg-[#1e293b] p-6 rounded-4xl shadow-sm border border-gray-50 dark:border-slate-800 transition-all hover:-translate-y-1">
+                            <div class="w-12 h-12 bg-purple-50 dark:bg-purple-900/30 text-purple-500 rounded-2xl flex items-center justify-center mb-4"><i class="fas fa-bolt text-xl"></i></div>
+                            <div class="text-3xl font-black dark:text-white">99.9%</div>
+                            <div class="text-xs font-bold text-gray-400 uppercase">Reliability</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-12 gap-8">
+                        <div class="col-span-4 space-y-6">
+                            <div class="bg-white dark:bg-[#1e293b] p-8 rounded-4xl custom-shadow">
+                                <h3 class="text-lg font-black dark:text-white mb-6">Track Activity</h3>
+                                <div id="taskInputArea" class="space-y-4">
+                                    <div>
+                                        <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest">Department</label>
+                                        <select id="newTaskName" class="w-full mt-1 bg-gray-50 dark:bg-slate-800 p-4 rounded-2xl text-sm font-bold border-none outline-none focus:ring-2 focus:ring-ghzBlue dark:text-white">
+                                            <option value="">— Select Category —</option>
+                                            <option>AMS (Audit Management)</option>
+                                            <option>ACCOUNTING (Financial)</option>
+                                            <option>HR (Employee Care)</option>
+                                            <option>MARKETING (Assets)</option>
+                                            <option>PROCESS IMPROVEMENT</option>
+                                            <option>SALES AND SERVICE</option>
+                                            <option>ONLINE SALES</option>
+                                            <option>RMA & WARRANTY</option>
+                                            <option>PRODUCT DEPT</option>
+                                            <option>FACILITIES</option>
+                                            <option>WAREHOUSE (Logistics)</option>
+                                        </select>
+                                    </div>
+                                    <input type="text" id="customTaskInput" placeholder="Specific task name..." class="w-full p-4 bg-gray-50 dark:bg-slate-800 rounded-2xl text-sm font-bold border-none outline-none dark:text-white">
+                                    <button onclick="startTimer()" class="w-full py-4 bg-ghzBlue text-white rounded-2xl font-black hover:bg-blue-700 transition-all shadow-lg shadow-blue-100">
+                                        <i class="fas fa-play mr-2"></i> Start Active Log
+                                    </button>
+                                </div>
+                                <div id="activeTimerArea" style="display:none;" class="space-y-4">
+                                    <div class="p-6 bg-blue-50 dark:bg-blue-900/20 rounded-3xl text-center">
+                                        <p class="text-xs font-bold text-ghzBlue uppercase mb-2" id="activeTaskName"></p>
+                                        <div class="text-4xl font-black text-gray-800 dark:text-white" id="activeTimerDisplay">0h 0m</div>
+                                        <p class="text-[10px] text-gray-400 mt-2" id="activeTimerSince"></p>
+                                    </div>
+                                    <button onclick="stopTimer()" class="w-full py-4 bg-red-500 text-white rounded-2xl font-black hover:bg-red-600 transition-all"><i class="fas fa-stop mr-2"></i> Commit Entry</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-span-8 bg-white dark:bg-[#1e293b] rounded-4xl custom-shadow border dark:border-slate-800 overflow-hidden">
+                            <div class="p-8 border-b dark:border-slate-800 flex justify-between items-center sticky top-0 bg-white dark:bg-[#1e293b] z-10">
+                                <h3 class="text-xl font-black dark:text-white uppercase tracking-tighter">Recent Audit Journal</h3>
+                                <button onclick="exportToCSV()" class="text-xs font-black text-ghzBlue hover:underline">EXPORT LOGS</button>
+                            </div>
+                            <div class="entries-container p-4" id="recentTasksList" style="max-height: 400px; overflow-y: auto;">
+                                </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="page-tasks" class="page-view hidden space-y-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-2xl font-black dark:text-white">Full Log Repository</h2>
+                        <button onclick="openModal()" class="px-6 py-3 bg-ghzBlue text-white rounded-xl font-bold">+ New Manual Entry</button>
+                    </div>
+                    <div id="taskTableContent" class="space-y-4"></div>
+                </div>
+
+                <div id="page-analytics" class="page-view hidden space-y-8">
+                    <div class="grid grid-cols-3 gap-6">
+                        <div class="bg-white dark:bg-[#1e293b] p-8 rounded-4xl custom-shadow">
+                            <h4 class="text-xs font-black text-gray-400 uppercase tracking-widest mb-4">Total Capacity</h4>
+                            <div class="text-3xl font-black dark:text-white" id="anTotalHours">0h 0m</div>
+                        </div>
+                        <div class="bg-white dark:bg-[#1e293b] p-8 rounded-4xl custom-shadow">
+                            <h4 class="text-xs font-black text-gray-400 uppercase tracking-widest mb-4">Daily Avg</h4>
+                            <div class="text-3xl font-black dark:text-white" id="anAvgDay">0h 0m</div>
+                        </div>
+                        <div class="bg-white dark:bg-[#1e293b] p-8 rounded-4xl custom-shadow">
+                            <h4 class="text-xs font-black text-gray-400 uppercase tracking-widest mb-4">Total Records</h4>
+                            <div class="text-3xl font-black dark:text-white" id="anTotalTasks">0</div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 gap-8">
+                        <div class="bg-white dark:bg-[#1e293b] p-8 rounded-4xl custom-shadow">
+                            <h3 class="font-black dark:text-white mb-6 uppercase">Weekly Productivity Stream</h3>
+                            <canvas id="weeklyChart" height="100"></canvas>
+                        </div>
+                        <div class="grid grid-cols-2 gap-8">
+                            <div class="bg-white dark:bg-[#1e293b] p-8 rounded-4xl custom-shadow">
+                                <h3 class="font-black dark:text-white mb-6 uppercase">Top Performing Nodes</h3>
+                                <div id="topTasksList" class="space-y-3"></div>
+                            </div>
+                            <div class="bg-white dark:bg-[#1e293b] p-8 rounded-4xl custom-shadow text-center">
+                                <h3 class="font-black dark:text-white mb-6 uppercase">Time Distribution</h3>
+                                <canvas id="donutChart" height="200"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[200] hidden items-center justify-center p-4" id="taskModal">
+        <div class="bg-white dark:bg-slate-900 rounded-4xl p-10 w-full max-w-md shadow-2xl">
+            <h2 class="text-2xl font-black dark:text-white mb-2" id="modalTitle">Manual Audit</h2>
+            <div class="space-y-4">
+                <input type="text" id="modalTaskName" class="w-full p-4 bg-gray-50 dark:bg-slate-800 rounded-2xl border-none outline-none dark:text-white font-bold" placeholder="Task details...">
+                <input type="date" id="modalDate" class="w-full p-4 bg-gray-50 dark:bg-slate-800 rounded-2xl border-none outline-none dark:text-white">
+                <div class="flex gap-4">
+                    <input type="time" id="modalStart" class="w-1/2 p-4 bg-gray-50 dark:bg-slate-800 rounded-2xl border-none outline-none dark:text-white">
+                    <input type="time" id="modalEnd" class="w-1/2 p-4 bg-gray-50 dark:bg-slate-800 rounded-2xl border-none outline-none dark:text-white">
+                </div>
+                <div class="flex gap-4 pt-4">
+                    <button onclick="closeModal()" class="w-1/2 py-4 text-gray-500 font-bold">Cancel</button>
+                    <button onclick="saveTask()" class="w-1/2 py-4 bg-ghzBlue text-white rounded-2xl font-bold" id="modalSaveBtn">Save Log</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toastEl" class="fixed bottom-10 right-10 z-[300] bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-2xl border-l-4 border-green-500 transform translate-x-[150%] transition-transform duration-500"></div>
+
+    <script>
+        // ─── STATE ───
+        let state = {
+            user: null,
+            tasks: JSON.parse(localStorage.getItem('ghz_audits')) || [],
+            timerStart: null,
+            timerTaskName: '',
+            timerInterval: null,
+            editId: null,
+            weeklyChart: null,
+            donutChart: null,
+            cameraStream: null,
+            faceScanned: false
+        };
+
+        // ─── THEME ───
+        function toggleTheme() {
+            document.documentElement.classList.toggle('dark');
+            const isDark = document.documentElement.classList.contains('dark');
+            localStorage.setItem('ghzTheme', isDark ? 'dark' : 'light');
+            document.getElementById('themeToggle').textContent = isDark ? '☀️' : '🌙';
+        }
+
+        // Initialize Theme
+        if (localStorage.getItem('ghzTheme') === 'dark') {
+            document.documentElement.classList.add('dark');
+            document.getElementById('themeToggle').textContent = '☀️';
+        }
+
+        // ─── CLOCK ───
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('live-clock').innerText = now.toLocaleTimeString('en-US', { hour12: false });
+            document.getElementById('dashDate').innerText = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // ─── NAVIGATION ───
+        function navigate(page) {
+            document.querySelectorAll('.page-view').forEach(p => p.classList.add('hidden'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('sidebar-active', 'text-ghzBlue'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.add('text-gray-500'));
+            
+            document.getElementById('page-' + page).classList.remove('hidden');
+            const activeNav = document.getElementById('nav-' + page);
+            activeNav.classList.add('sidebar-active');
+            activeNav.classList.remove('text-gray-500');
+
+            document.getElementById('breadcrumb').innerText = page.charAt(0).toUpperCase() + page.slice(1);
+            document.getElementById('header-title').innerText = page === 'dashboard' ? 'Admin Command Center' : page.charAt(0).toUpperCase() + page.slice(1) + ' Node';
+            
+            if (page === 'analytics') renderAnalytics();
+            if (page === 'tasks') renderTaskTable();
+            if (page === 'dashboard') renderDashboard();
+        }
+
+        // ─── AUTH LOGIC ───
+        function showRegister() {
+            document.getElementById('loginScreen').style.display = 'none';
+            document.getElementById('registerScreen').style.display = 'flex';
+        }
+
+        function showLogin() {
+            document.getElementById('registerScreen').style.display = 'none';
+            document.getElementById('loginScreen').style.display = 'flex';
+        }
+
+        function showFaceScan() {
+            const fn = document.getElementById('regFirst').value.trim();
+            const ln = document.getElementById('regLast').value.trim();
+            const em = document.getElementById('regEmail').value.trim();
+            const pw = document.getElementById('regPass').value;
+            if (!fn || !ln || !em || !pw) { showToast('Missing Fields, Bro!', '#ef4444'); return; }
+            document.getElementById('regStep1').style.display = 'none';
+            document.getElementById('regStep2').style.display = 'block';
+        }
+
+        async function handleFaceScanClick() {
+            if (state.faceScanned) return;
+            const video = document.getElementById('cameraFeed');
+            const label = document.getElementById('faceLabel');
+            
+            if (!state.cameraStream) {
+                label.textContent = 'Enabling Camera...';
+                try {
+                    state.cameraStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                    video.srcObject = state.cameraStream;
+                    video.style.display = 'block';
+                    label.textContent = 'Click to Capture Face';
+                } catch (err) {
+                    label.textContent = 'Camera Denied, Bro!';
+                    showToast('Access Denied', '#ef4444');
+                }
+            } else {
+                // Mock Face Capture
+                state.faceScanned = true;
+                label.textContent = '✓ Face Authenticated';
+                document.getElementById('faceScanCircle').classList.add('face-scanned');
+                if(state.cameraStream) state.cameraStream.getTracks().forEach(t => t.stop());
+                video.style.display = 'none';
+                showToast('Biometric Access Enrolled');
+            }
+        }
+
+        function confirmRegister() {
+            if (!state.faceScanned) { showToast('Scan your face, bro!', '#ef4444'); return; }
+            const fn = document.getElementById('regFirst').value;
+            const ln = document.getElementById('regLast').value;
+            const em = document.getElementById('regEmail').value;
+            state.user = { name: fn + ' ' + ln, email: em };
+            localStorage.setItem('ghUser', JSON.stringify(state.user));
+            launchApp();
+        }
+
+        function doLogin() {
+            const em = document.getElementById('loginEmail').value;
+            if (!em) { showToast('Email Required, Bro!', '#ef4444'); return; }
+            const stored = JSON.parse(localStorage.getItem('ghUser'));
+            state.user = stored || { name: em.split('@')[0], email: em };
+            launchApp();
+        }
+
+        function launchApp() {
+            document.getElementById('loginScreen').style.display = 'none';
+            document.getElementById('registerScreen').style.display = 'none';
+            document.getElementById('appShell').classList.remove('hidden');
+            document.getElementById('sidebarEmail').textContent = state.user.email;
+            document.getElementById('sidebarUserName').textContent = state.user.name;
+            document.getElementById('userInitial').textContent = state.user.name.charAt(0);
+            renderDashboard();
+            navigate('dashboard');
+        }
+
+        function doLogout() {
+            state.user = null;
+            document.getElementById('appShell').classList.add('hidden');
+            showLogin();
+        }
+
+        // ─── TRACKING LOGIC ───
+        function startTimer() {
+            const dept = document.getElementById('newTaskName').value;
+            const custom = document.getElementById('customTaskInput').value;
+            const name = dept + (custom ? " - " + custom : "");
+            if (!dept) { showToast('Select a dept, bro!', '#ef4444'); return; }
+            
+            state.timerTaskName = name;
+            state.timerStart = new Date();
+            document.getElementById('taskInputArea').style.display = 'none';
+            document.getElementById('activeTimerArea').style.display = 'block';
+            document.getElementById('activeTaskName').textContent = name;
+            document.getElementById('timerToast').classList.remove('hidden');
+            
+            state.timerInterval = setInterval(() => {
+                const elapsed = Math.floor((Date.now() - state.timerStart) / 60000);
+                document.getElementById('activeTimerDisplay').textContent = fmtMin(elapsed);
+            }, 1000);
+        }
+
+        function stopTimer() {
+            clearInterval(state.timerInterval);
+            const end = new Date();
+            const startStr = state.timerStart.toTimeString().slice(0,5);
+            const endStr = end.toTimeString().slice(0,5);
+            const dur = Math.max(1, Math.floor((end - state.timerStart) / 60000));
+            
+            const task = {
+                id: Date.now(),
+                name: state.timerTaskName,
+                dept: state.timerTaskName.split(' (')[0].split(' - ')[0],
+                date: new Date().toISOString().slice(0, 10),
+                start: startStr,
+                end: endStr,
+                duration: dur
+            };
+            
+            state.tasks.unshift(task);
+            saveData();
+            
+            state.timerStart = null;
+            document.getElementById('taskInputArea').style.display = 'block';
+            document.getElementById('activeTimerArea').style.display = 'none';
+            document.getElementById('timerToast').classList.add('hidden');
+            renderDashboard();
+            showToast('Entry Commited: ' + fmtMin(dur));
+        }
+
+        // ─── HELPERS ───
+        function fmtMin(m) { return `${Math.floor(m/60)}h ${m%60}m`; }
+        function showToast(msg, color = '#22c55e') {
+            const el = document.getElementById('toastEl');
+            el.textContent = msg;
+            el.style.borderLeftColor = color;
+            el.style.transform = 'translateX(0)';
+            setTimeout(() => el.style.transform = 'translateX(150%)', 3000);
+        }
+        function saveData() { localStorage.setItem('ghz_audits', JSON.stringify(state.tasks)); }
+
+        // ─── RENDERING ───
+        function renderDashboard() {
+            const today = new Date().toISOString().slice(0, 10);
+            const todayTasks = state.tasks.filter(t => t.date === today);
+            const total = todayTasks.reduce((a, t) => a + t.duration, 0);
+            
+            document.getElementById('dashTodayTime').textContent = fmtMin(total);
+            document.getElementById('dashTaskCount').textContent = todayTasks.length;
+            document.getElementById('dashAvg').textContent = fmtMin(todayTasks.length ? Math.round(total/todayTasks.length) : 0);
+
+            const list = document.getElementById('recentTasksList');
+            list.innerHTML = state.tasks.slice(0, 8).map(t => `
+                <div class="flex justify-between items-center p-4 border-b dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors">
+                    <div>
+                        <p class="text-sm font-bold dark:text-white">${t.name}</p>
+                        <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest">${t.start} — ${t.end}</p>
+                    </div>
+                    <div class="text-sm font-black text-ghzBlue">${fmtMin(t.duration)}</div>
+                </div>
+            `).join('') || '<p class="p-10 text-center text-gray-400">No activity today, bro.</p>';
+        }
+
+        function renderTaskTable() {
+            const wrap = document.getElementById('taskTableContent');
+            wrap.innerHTML = state.tasks.map(t => `
+                <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl flex justify-between items-center shadow-sm">
+                    <div>
+                        <h4 class="font-black dark:text-white">${t.name}</h4>
+                        <p class="text-xs text-gray-400 font-bold uppercase">${t.date} | ${t.start} - ${t.end}</p>
+                    </div>
+                    <div class="flex items-center gap-6">
+                        <span class="duration-pill">${fmtMin(t.duration)}</span>
+                        <button onclick="deleteTask(${t.id})" class="text-red-400 hover:text-red-600"><i class="fas fa-trash"></i></button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function deleteTask(id) {
+            state.tasks = state.tasks.filter(t => t.id !== id);
+            saveData();
+            renderTaskTable();
+            showToast('Deleted Node', '#ef4444');
+        }
+
+        function exportToCSV() {
+            let csv = "Dept,Activity,Date,Start,End,Duration\n";
+            state.tasks.forEach(t => csv += `"${t.dept}","${t.name}","${t.date}","${t.start}","${t.end}",${t.duration}\n`);
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = 'GHz_Audit_Dump.csv'; a.click();
+        }
+
+        // ─── ANALYTICS ───
+        function renderAnalytics() {
+            const total = state.tasks.reduce((a, t) => a + t.duration, 0);
+            document.getElementById('anTotalHours').textContent = fmtMin(total);
+            document.getElementById('anTotalTasks').textContent = state.tasks.length;
+            
+            // Weekly Chart Integration
+            const ctx = document.getElementById('weeklyChart').getContext('2d');
+            if (state.weeklyChart) state.weeklyChart.destroy();
+            state.weeklyChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                    datasets: [{
+                        label: 'Audit Hours',
+                        data: [12, 19, 3, 5, 2, 3, 7], // Simulated
+                        borderColor: '#0056b3',
+                        backgroundColor: 'rgba(0, 86, 179, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+            });
+        }
+
+        // ─── MODAL ───
+        function openModal() { document.getElementById('taskModal').style.display = 'flex'; }
+        function closeModal() { document.getElementById('taskModal').style.display = 'none'; }
+        function saveTask() {
+            const name = document.getElementById('modalTaskName').value;
+            const date = document.getElementById('modalDate').value;
+            if(!name || !date) return;
+            state.tasks.unshift({ id: Date.now(), name, date, start: '09:00', end: '10:00', duration: 60, dept: 'MANUAL' });
+            saveData();
+            closeModal();
+            renderTaskTable();
+        }
+
+        // Auto-login check
+        window.onload = () => {
+            const saved = localStorage.getItem('ghUser');
+            if (saved) { state.user = JSON.parse(saved); launchApp(); }
+        };
+    </script>
+</body>
+</html>
